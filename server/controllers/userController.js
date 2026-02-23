@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 
 const registerUser = async (req, res) => { 
   try {
-    const { username, email, password, phone } = req.body;
+    const { username, email, password, userType, balance } = req.body;
 
     if (!username || !email || !password) {
       return res.status(400).json({ message: 'Please provide all required fields' });
@@ -22,7 +22,8 @@ const registerUser = async (req, res) => {
       username,
       email,
       password: hashedPassword,
-      phone
+      userType: userType || 'user',
+      balance: 0,
     });
 
     const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET, { expiresIn: '1h' });

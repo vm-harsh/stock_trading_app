@@ -6,7 +6,7 @@ const stockSchema = new mongoose.Schema({
   price: { type: Number, required: true },
   available_quantity: { type: Number, required: true },
   stock_exchange: { type: String, required: true }
-});
+},{timestamps: true});
 
 
 const stockModel = mongoose.model('Stock', stockSchema);

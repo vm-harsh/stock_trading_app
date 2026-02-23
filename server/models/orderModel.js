@@ -29,7 +29,7 @@ const orderSchema = new mongoose.Schema({
     enum: ['pending', 'completed', 'cancelled'],
     default: 'pending'
   }
-});
+},{timestamps: true});
 
 
 

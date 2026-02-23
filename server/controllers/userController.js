@@ -41,25 +41,33 @@ const registerUser = async (req, res) => {
 
  const loginUser = async (req, res) => {
   try {
-    const {username, email, password} = req.body;
-    if((!username || !email) && !password) {
-      return res.status(400).json({ message: 'Please provide all required fields' });
+    const { username, email, password } = req.body;
+
+    if ((!username && !email) || !password) {
+      return res.status(400).json({ message: 'Please provide email/username and password' });
     }
+
     const user = await userModel.findOne({ $or: [{ email }, { username }] });
-    if(!user) {
+
+    if (!user) {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
+
     const isMatch = await bcrypt.compare(password, user.password);
-    if(!isMatch) {
+
+    if (!isMatch) {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
+
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
-    res.cookie('token',token);
+
+    res.cookie('token', token);
     res.status(200).json({ token });
+
   } catch (error) {
     res.status(500).json({ message: 'Error logging in user', error: error.message });
   }
- };
+};
 
 
 

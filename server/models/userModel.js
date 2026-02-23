@@ -7,7 +7,7 @@ const userSchema = new mongoose.Schema({
   userType: { type: String, enum: ['admin', 'user'], default: 'user' },
   password: { type: String, required: true },
   balance: { type: Number, default: 0 },
-});
+},{timestamps: true});
 
 const userModel = mongoose.model('User', userSchema);
 

@@ -12,9 +12,9 @@ const transactionSchema = new mongoose.Schema({
     required: true
   },
   payment_mode:{
-    type: String,
-    payment_mode: ['credit_card', 'debit_card', 'net_banking', 'upi', 'wallet'],
-    required: true
+  type: String,
+  enum: ['credit_card', 'debit_card', 'net_banking', 'upi', 'wallet'],
+  required: true
   },
   amount:{
     type: Number,
@@ -24,7 +24,7 @@ const transactionSchema = new mongoose.Schema({
     type: Date,
     default: Date.now
   }
-});
+},{timestamps: true});
 
 
 const transactionModel = mongoose.model('Transaction', transactionSchema);

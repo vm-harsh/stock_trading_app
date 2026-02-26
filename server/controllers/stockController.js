@@ -1,116 +1,99 @@
 const Stock = require('../models/stockModel');
+const asyncHandler = require('express-async-handler');
+const { fetchRealtime, fetchHistorical } = require('../utils/marketService');
 
 
-// ✅ Create New Stock (Admin Only)
-exports.createStock = async (req, res) => {
-  try {
-    const { symbol, name, price, available_quantity, stock_exchange } = req.body;
-
-    if (!symbol || !name || !price || !available_quantity || !stock_exchange) {
-      return res.status(400).json({ message: "All fields are required" });
-    }
-
-    const stock = await Stock.create({
-      symbol,
-      name,
-      price,
-      available_quantity,
-      stock_exchange
-    });
-
-    res.status(201).json({
-      message: "Stock created successfully",
-      stock
-    });
-
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+// create new stock (admin)
+exports.createStock = asyncHandler(async (req, res) => {
+  const { symbol, name, exchange, sector, currentPrice } = req.body;
+  if (!symbol || !name || !exchange) {
+    res.status(400);
+    throw new Error('symbol, name and exchange are required');
   }
-};
-
-
-
-// ✅ Get All Stocks (User + Admin)
-exports.getAllStocks = async (req, res) => {
-  try {
-    const stocks = await Stock.find().sort({ name: 1 });
-
-    res.status(200).json(stocks);
-
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  const existing = await Stock.findOne({ symbol });
+  if (existing) {
+    res.status(400);
+    throw new Error('Stock already exists');
   }
-};
+  const stockData = { symbol, name, exchange, sector };
+  if (currentPrice !== undefined) stockData.currentPrice = currentPrice;
+  const stock = await Stock.create(stockData);
+  res.status(201).json({ message: 'Stock created', stock });
+});
 
 
 
-// ✅ Get Single Stock
-exports.getSingleStock = async (req, res) => {
-  try {
-    const { stockId } = req.params;
+// list stocks with optional pagination/filter
+exports.getAllStocks = asyncHandler(async (req, res) => {
+  const { page = 1, limit = 50, symbol, sector } = req.query;
+  const filter = {};
+  if (symbol) filter.symbol = symbol.toUpperCase();
+  if (sector) filter.sector = sector;
+  const stocks = await Stock.find(filter)
+    .sort({ name: 1 })
+    .skip((page - 1) * limit)
+    .limit(parseInt(limit, 10));
+  res.status(200).json(stocks);
+});
 
-    const stock = await Stock.findById(stockId);
 
-    if (!stock) {
-      return res.status(404).json({ message: "Stock not found" });
-    }
 
-    res.status(200).json(stock);
-
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+// get stock by id or symbol
+exports.getSingleStock = asyncHandler(async (req, res) => {
+  const { stockId, symbol } = req.params;
+  let stock;
+  if (stockId) stock = await Stock.findById(stockId);
+  else if (symbol) stock = await Stock.findOne({ symbol: symbol.toUpperCase() });
+  if (!stock) {
+    res.status(404);
+    throw new Error('Stock not found');
   }
-};
+  res.status(200).json(stock);
+});
 
 
 
-// ✅ Update Stock (Admin)
-exports.updateStock = async (req, res) => {
-  try {
-    const { stockId } = req.params;
-    const { price, available_quantity } = req.body;
-
-    const stock = await Stock.findById(stockId);
-
-    if (!stock) {
-      return res.status(404).json({ message: "Stock not found" });
-    }
-
-    if (price !== undefined) stock.price = price;
-    if (available_quantity !== undefined) stock.available_quantity = available_quantity;
-
-    await stock.save();
-
-    res.status(200).json({
-      message: "Stock updated successfully",
-      stock
-    });
-
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+// update stock (admin)
+exports.updateStock = asyncHandler(async (req, res) => {
+  const { stockId } = req.params;
+  const data = req.body;
+  const stock = await Stock.findById(stockId);
+  if (!stock) {
+    res.status(404);
+    throw new Error('Stock not found');
   }
-};
+  Object.assign(stock, data);
+  await stock.save();
+  res.status(200).json({ message: 'Stock updated', stock });
+});
 
 
 
-// ✅ Delete Stock (Admin)
-exports.deleteStock = async (req, res) => {
-  try {
-    const { stockId } = req.params;
-
-    const stock = await Stock.findById(stockId);
-
-    if (!stock) {
-      return res.status(404).json({ message: "Stock not found" });
-    }
-
-    await stock.deleteOne();
-
-    res.status(200).json({
-      message: "Stock deleted successfully"
-    });
-
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+// delete stock (admin)
+exports.deleteStock = asyncHandler(async (req, res) => {
+  const { stockId } = req.params;
+  const stock = await Stock.findByIdAndDelete(stockId);
+  if (!stock) {
+    res.status(404);
+    throw new Error('Stock not found');
   }
-};
+  res.status(200).json({ message: 'Stock deleted' });
+});
+
+// real-time quote endpoint
+exports.getLiveQuote = asyncHandler(async (req, res) => {
+  const { symbol } = req.params;
+  const quote = await fetchRealtime(symbol);
+  if (!quote) {
+    res.status(404);
+    throw new Error('Quote not found');
+  }
+  res.status(200).json(quote);
+});
+
+// historical data endpoint
+exports.getHistoricalData = asyncHandler(async (req, res) => {
+  const { symbol } = req.params;
+  const history = await fetchHistorical(symbol);
+  res.status(200).json(history);
+});

@@ -1,35 +1,33 @@
 const mongoose = require('mongoose');
 
 const orderSchema = new mongoose.Schema({
-  userId:{
+  user: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    required: true,
+    index: true
   },
-  stockId:{
+  stock: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Stock',
     required: true
   },
-  order_type:{
-    type: String,
-    enum: ['buy', 'sell'],
-    required: true
-  },
-  quantity:{
-    type: Number,
-    required: true
-  },
-  price:{
-    type: Number,
-    required: true
-  },
-  status:{
-    type: String,
-    enum: ['pending', 'completed', 'cancelled'],
-    default: 'pending'
+  symbol: String,
+  name: String,
+  price: Number,
+  quantity: Number,
+  totalPrice: Number,
+  stockType: { type: String, enum: ['intraday', 'delivery'], default: 'delivery' },
+  orderType: { type: String, enum: ['buy', 'sell'], required: true },
+  orderStatus: { type: String, enum: ['pending', 'completed', 'cancelled'], default: 'pending', index: true }
+}, { timestamps: true });
+
+orderSchema.pre('save', function(next) {
+  if (this.quantity && this.price) {
+    this.totalPrice = this.quantity * this.price;
   }
-},{timestamps: true});
+  next();
+});
 
 
 

@@ -6,23 +6,31 @@ const authMiddleware = require('../middlewares/authMiddleware');
 
 
 // ✅ Create Stock (Admin)
-router.post('/create', authMiddleware, stockController.createStock);
+const adminMiddleware = require('../middlewares/adminMiddleware');
+router.post('/', authMiddleware, adminMiddleware, stockController.createStock);
 
 
 // ✅ Get All Stocks (User + Admin)
 router.get('/', authMiddleware, stockController.getAllStocks);
 
 
-// ✅ Get Single Stock
+// ✅ Get Single Stock by id or symbol
 router.get('/:stockId', authMiddleware, stockController.getSingleStock);
+router.get('/symbol/:symbol', authMiddleware, stockController.getSingleStock);
 
 
 // ✅ Update Stock (Admin)
-router.put('/update/:stockId', authMiddleware, stockController.updateStock);
+router.put('/:stockId', authMiddleware, adminMiddleware, stockController.updateStock);
 
 
 // ✅ Delete Stock (Admin)
-router.delete('/delete/:stockId', authMiddleware, stockController.deleteStock);
+router.delete('/:stockId', authMiddleware, adminMiddleware, stockController.deleteStock);
+
+// 🔄 Real-time quote
+router.get('/live/:symbol', authMiddleware, stockController.getLiveQuote);
+
+// 📈 Historical data
+router.get('/history/:symbol', authMiddleware, stockController.getHistoricalData);
 
 
 module.exports = router;

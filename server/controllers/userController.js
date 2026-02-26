@@ -1,74 +1,88 @@
 const userModel = require('../models/userModel');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const Portfolio = require('../models/portfolioModel');
+const asyncHandler = require('express-async-handler');
 
-const registerUser = async (req, res) => { 
-  try {
-    const { username, email, password, userType, balance } = req.body;
-
-    if (!username || !email || !password) {
-      return res.status(400).json({ message: 'Please provide all required fields' });
-    }
-
-    const existingUser = await userModel.findOne({ $or: [{ email }, { username }] });
-
-    if(existingUser) {
-      return res.status(400).json({ message: 'User with this email or username already exists' });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const newUser = new userModel({
-      username,
-      email,
-      password: hashedPassword,
-      userType: userType || 'user',
-      balance: 0,
-    });
-
-    const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
-    res.cookie('token',token);
-
-    await newUser.save();
-
-    res.status(201).json({ message: 'User registered successfully' });
-  } catch (error) {
-    res.status(500).json({ message: 'Error registering user', error: error.message });
+const registerUser = asyncHandler(async (req, res) => {
+  const { username, email, password, userType } = req.body;
+  if (!username || !email || !password) {
+    res.status(400);
+    throw new Error('Please provide all required fields');
   }
 
- };
-
-
- const loginUser = async (req, res) => {
-  try {
-    const { username, email, password } = req.body;
-
-    if ((!username && !email) || !password) {
-      return res.status(400).json({ message: 'Please provide email/username and password' });
-    }
-
-    const user = await userModel.findOne({ $or: [{ email }, { username }] });
-
-    if (!user) {
-      return res.status(400).json({ message: 'Invalid credentials' });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-
-    if (!isMatch) {
-      return res.status(400).json({ message: 'Invalid credentials' });
-    }
-
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
-
-    res.cookie('token', token);
-    res.status(200).json({ token });
-
-  } catch (error) {
-    res.status(500).json({ message: 'Error logging in user', error: error.message });
+  const existingUser = await userModel.findOne({ $or: [{ email }, { username }] });
+  if (existingUser) {
+    res.status(400);
+    throw new Error('User with this email or username already exists');
   }
+
+  const newUser = await userModel.create({
+    username,
+    email,
+    password,
+    userType: userType || 'user',
+    balance: 0
+  });
+
+  const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  res.cookie('token', token, { httpOnly: true });
+  res.status(201).json({ message: 'User registered successfully' });
+});
+
+
+const loginUser = asyncHandler(async (req, res) => {
+  const { username, email, password } = req.body;
+  if ((!username && !email) || !password) {
+    res.status(400);
+    throw new Error('Please provide email/username and password');
+  }
+
+  const user = await userModel.findOne({ $or: [{ email }, { username }] });
+  if (!user) {
+    res.status(400);
+    throw new Error('Invalid credentials');
+  }
+
+  const isMatch = await user.comparePassword(password);
+  if (!isMatch) {
+    res.status(400);
+    throw new Error('Invalid credentials');
+  }
+
+  const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '1h' });
+  res.cookie('token', token, { httpOnly: true });
+  res.status(200).json({ token });
+});
+
+
+
+// dashboard returns profile and associated portfolios
+const getDashboard = asyncHandler(async (req, res) => {
+  const user = await userModel.findById(req.user._id).select('-password');
+  if (!user) {
+    res.status(404);
+    throw new Error('User not found');
+  }
+  const portfolios = await Portfolio.find({ userId: user._id });
+  res.status(200).json({ user, portfolios });
+});
+
+const logoutUser = (req, res) => {
+  res.clearCookie('token');
+  res.status(200).json({ message: 'Logged out' });
 };
 
+// profile
+const getProfile = asyncHandler(async (req, res) => {
+  const user = await userModel.findById(req.user._id).select('-password');
+  res.status(200).json(user);
+});
 
+// admin: list all users
+const getAllUsers = asyncHandler(async (req, res) => {
+  const users = await userModel.find().select('-password');
+  res.status(200).json(users);
+});
 
-module.exports = { registerUser, loginUser };
+module.exports = { registerUser, loginUser, getDashboard, logoutUser, getProfile, getAllUsers };

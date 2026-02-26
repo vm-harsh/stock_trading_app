@@ -1,68 +1,49 @@
 const Transaction = require('../models/transactionModel');
 const User = require('../models/userModel');
+const asyncHandler = require('express-async-handler');
 
 
-// ✅ Create Transaction (Deposit / Withdrawal)
-exports.createTransaction = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const { transaction_type, payment_mode, amount } = req.body;
-
-    if (!transaction_type || !payment_mode || !amount) {
-      return res.status(400).json({ message: "All fields are required" });
-    }
-
-    const user = await User.findById(userId);
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-
-    // 💰 Handle Deposit
-    if (transaction_type === "deposit") {
-      user.balance += amount;
-    }
-
-    // 💸 Handle Withdrawal
-    if (transaction_type === "withdrawal") {
-      if (user.balance < amount) {
-        return res.status(400).json({ message: "Insufficient balance" });
-      }
-      user.balance -= amount;
-    }
-
-    await user.save();
-
-    const transaction = await Transaction.create({
-      userId,
-      transaction_type,
-      payment_mode,
-      amount
-    });
-
-    res.status(201).json({
-      message: "Transaction successful",
-      transaction,
-      updatedBalance: user.balance
-    });
-
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+// deposit or withdrawal
+exports.createTransaction = asyncHandler(async (req, res) => {
+  const user = req.user;
+  const { type, amount, paymentMode, referenceId, stock } = req.body;
+  if (!type || !amount) {
+    res.status(400);
+    throw new Error('type and amount required');
   }
-};
-
-
-
-// ✅ Get Logged-in User Transactions
-exports.getUserTransactions = async (req, res) => {
-  try {
-    const userId = req.user.id;
-
-    const transactions = await Transaction.find({ userId })
-      .sort({ time: -1 });
-
-    res.status(200).json(transactions);
-
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  if (type === 'deposit') {
+    user.balance += amount;
   }
-};
+  if (type === 'withdraw') {
+    if (user.balance < amount) {
+      res.status(400);
+      throw new Error('Insufficient balance');
+    }
+    user.balance -= amount;
+  }
+  await user.save();
+  const txn = await Transaction.create({
+    user: user._id,
+    type,
+    amount,
+    paymentMode,
+    referenceId,
+    stock
+  });
+  res.status(201).json({ transaction: txn, balance: user.balance });
+});
+
+
+
+// logged-in user's transactions
+exports.getUserTransactions = asyncHandler(async (req, res) => {
+  const userId = req.user._id;
+  const txns = await Transaction.find({ user: userId }).sort({ createdAt: -1 });
+  res.status(200).json(txns);
+});
+
+// admin: all transactions
+exports.getAllTransactions = asyncHandler(async (req, res) => {
+  const txns = await Transaction.find().sort({ createdAt: -1 });
+  res.status(200).json(txns);
+});
